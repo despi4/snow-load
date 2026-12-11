@@ -1,0 +1,166 @@
+<div id="snow-pixel-city" lang="ru">
+  <style>
+    #snow-pixel-city{--ink:light-dark(#183b3e,#e6eee6);--sub:light-dark(#4b6869,#a9c1bc);--panel:light-dark(#edf2e8,#172c35);--edge:light-dark(#a3b9b5,#3d5961);--ground:light-dark(#cadcd7,#1d3945);--snow:light-dark(#f4f4de,#bcd0c9);--snow-shade:light-dark(#abc7c3,#6c9296);--road:light-dark(#92afad,#294853);--wall:light-dark(#6a9291,#456971);--wall-dark:light-dark(#477474,#2a4b59);--roof:light-dark(#dce7d5,#9ab8b2);--glass:light-dark(#315961,#173c4a);--lamp:light-dark(#d99d45,#f0cb80);--pine:light-dark(#527975,#2b5b61);--active:light-dark(#137e81,#67ddd2);--good:light-dark(#418348,#92c58c);--bad:light-dark(#b95346,#e79d80);color:var(--ink);font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color-scheme:light dark}
+    #snow-pixel-city *{box-sizing:border-box}
+    #snow-pixel-city .pc-app{background:var(--panel);border:2px solid var(--edge);box-shadow:4px 4px 0 color-mix(in srgb,var(--ink) 12%,transparent)}
+    #snow-pixel-city .pc-head{padding:18px 18px 12px;display:flex;justify-content:space-between;align-items:start;gap:12px;padding-right:96px}
+    #snow-pixel-city .pc-title{font-size:17px;line-height:1.4;letter-spacing:1px;font-weight:500;margin:0}
+    #snow-pixel-city .pc-sub{color:var(--sub);font-size:12px;margin-top:5px}
+    #snow-pixel-city .pc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--edge);border-top:1px solid var(--edge);border-bottom:1px solid var(--edge)}
+    #snow-pixel-city .pc-stat{background:var(--panel);padding:10px 14px;min-width:0}
+    #snow-pixel-city .pc-stat span{display:block;font-size:11px;letter-spacing:.5px;color:var(--sub)}
+    #snow-pixel-city .pc-stat b{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+    #snow-pixel-city .pc-map{position:relative;background:var(--ground);overflow:hidden}
+    #snow-pixel-city canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;aspect-ratio:640/360}
+    #snow-pixel-city .pc-location{position:absolute;font-size:11px;line-height:1.25;background:var(--panel);border-bottom:2px solid var(--edge);padding:3px 5px;white-space:nowrap;pointer-events:none}
+    #snow-pixel-city .pc-base{left:9%;top:68%}
+    #snow-pixel-city .pc-hospital{left:62%;top:17%}
+    #snow-pixel-city .pc-footer{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--edge)}
+    #snow-pixel-city .pc-action{font:inherit;color:var(--panel);background:var(--ink);border:2px solid var(--ink);padding:8px 12px;min-height:40px;cursor:pointer}
+    #snow-pixel-city button:focus-visible{outline:3px solid var(--active);outline-offset:3px}
+    #snow-pixel-city .pc-note{font-size:11px;color:var(--sub)}
+    #snow-pixel-city .pc-drones{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 0}
+    #snow-pixel-city .pc-drone{font:inherit;font-size:12px;border:1px solid var(--edge);background:transparent;color:var(--ink);padding:6px 9px;min-height:38px;cursor:pointer}
+    #snow-pixel-city .pc-drone[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+    #snow-pixel-city .pc-detail{padding:9px 14px 12px;font-size:12px;color:var(--sub);min-height:38px}
+    @media(max-width:440px){#snow-pixel-city .pc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#snow-pixel-city .pc-title{font-size:14px}#snow-pixel-city .pc-head{padding-left:12px}#snow-pixel-city .pc-location{font-size:11px}#snow-pixel-city .pc-drones{gap:6px}#snow-pixel-city .pc-drone{flex:1;min-width:80px;padding:6px}}
+    @media(pointer:coarse){#snow-pixel-city button{min-height:44px}}
+  </style>
+  <div class="pc-app">
+    <div class="pc-head"><div><h2 class="pc-title">ПОСЛЕДНЯЯ ДОСТАВКА</h2><div class="pc-sub">Астана · снежная буря · визуальный эскиз</div></div></div>
+    <div class="pc-stats" aria-label="Демонстрационная статистика">
+      <div class="pc-stat"><span>В РАБОТЕ</span><b data-stat="active">3</b></div>
+      <div class="pc-stat"><span>ДОСТАВЛЕНО</span><b data-stat="done">0</b></div>
+      <div class="pc-stat"><span>ОШИБКИ</span><b data-stat="failed">0</b></div>
+      <div class="pc-stat"><span>В ОЧЕРЕДИ</span><b data-stat="queue">9</b></div>
+    </div>
+    <div class="pc-map">
+      <canvas width="640" height="360" role="img" aria-label="Пиксельный заснеженный город. Три дрона вылетают из центра доставки к жилым домам и больнице.">Пиксельный город с базой доставки, больницей и маршрутами трёх дронов.</canvas>
+      <span class="pc-location pc-base">ЦЕНТР ДОСТАВКИ</span><span class="pc-location pc-hospital">БОЛЬНИЦА</span>
+    </div>
+    <div class="pc-drones" aria-label="Выбор дрона">
+      <button class="pc-drone" data-drone="0" aria-pressed="true" type="button">Дрон 01</button>
+      <button class="pc-drone" data-drone="1" aria-pressed="false" type="button">Дрон 02</button>
+      <button class="pc-drone" data-drone="2" aria-pressed="false" type="button">Дрон 03</button>
+    </div>
+    <div class="pc-detail" aria-live="polite"></div>
+    <div class="pc-footer"><button class="pc-action" type="button" data-play aria-pressed="false">Запустить эскиз</button><span class="pc-note">Демонстрационные данные · 12 доставок</span></div>
+  </div>
+  <script>
+  (()=>{
+    const root=document.getElementById('snow-pixel-city');
+    const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
+    const play=root.querySelector('[data-play]'),detail=root.querySelector('.pc-detail');
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const base={x:126,y:207};
+    const targets=[{x:435,y:109,name:'Больница',cargo:'Лекарства'},{x:533,y:244,name:'Жилой дом',cargo:'Еда'},{x:300,y:290,name:'Жилой дом',cargo:'Аккумулятор'},{x:283,y:99,name:'Жилой дом',cargo:'Лекарства'},{x:453,y:294,name:'Школа',cargo:'Еда'}];
+    const buildings=[{x:65,y:84,w:46,h:31,tall:25},{x:151,y:68,w:45,h:38,tall:35},{x:278,y:77,w:47,h:36,tall:32},{x:397,y:86,w:76,h:39,tall:37,hospital:true},{x:538,y:78,w:44,h:36,tall:30},{x:88,y:194,w:74,h:42,tall:28,base:true},{x:235,y:181,w:48,h:36,tall:34},{x:351,y:183,w:43,h:31,tall:22},{x:509,y:224,w:49,h:37,tall:31},{x:59,y:301,w:46,h:31,tall:23},{x:153,y:295,w:49,h:38,tall:32},{x:274,y:270,w:53,h:38,tall:27},{x:429,y:275,w:52,h:35,tall:24}];
+    let selected=0,playing=false,lastTime=0,elapsed=0,frame=0,nextMission=4,done=0,failed=0,queued=9;
+    const drones=[{id:1,mission:1,target:0,phase:'out',t:1.1},{id:2,mission:2,target:1,phase:'out',t:2.7},{id:3,mission:3,target:2,phase:'loading',t:.3}];
+    const names={loading:'Подготовка груза',out:'Полёт к получателю',delivery:'Передача груза',back:'Возвращается на базу',idle:'На базе'};
+    const duration={loading:1.3,out:5,delivery:1.2,back:4.5,idle:1};
+    const saved=window.openai?.widgetState?.modelContent;
+    if(saved&&Number.isInteger(saved.selectedDrone)&&saved.selectedDrone>=1&&saved.selectedDrone<=3)selected=saved.selectedDrone-1;
+    let palette={};
+    function colors(){
+      const probe=document.createElement('span');probe.style.display='none';root.appendChild(probe);
+      for(const key of ['ink','sub','panel','edge','ground','snow','snow-shade','road','wall','wall-dark','roof','glass','lamp','pine','active','good','bad']){probe.style.color=`var(--${key})`;palette[key]=getComputedStyle(probe).color;}
+      probe.remove();
+    }
+    const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
+    function tree(x,y){rect(x-2,y+10,4,9,palette['wall-dark']);for(let r=0;r<4;r++){rect(x-4-r*3,y+r*5,8+r*6,5,palette.pine);rect(x-4-r*3,y+r*5,8+r*6,2,palette.snow);}}
+    function building(b){
+      const {x,y,w,h,tall}=b;
+      rect(x+5,y+4,w+5,h+5,palette['snow-shade']);
+      rect(x,y-tall,w,h+tall,palette.wall);
+      rect(x+w-7,y-tall,7,h+tall,palette['wall-dark']);
+      rect(x-2,y-tall-3,w+4,h,palette.roof);
+      rect(x-2,y-tall-3,w+4,5,palette.snow);
+      rect(x-2,y-tall+h-8,w+4,5,palette.snow);
+      for(let a=x+7;a<x+w-9;a+=12){rect(a,y+h-11,6,7,palette.glass);rect(a,y+h-11,2,5,palette.lamp);}
+      rect(x+w/2-3,y+h-12,7,12,palette['wall-dark']);
+      if(b.base){rect(x+13,y-tall+5,w-28,17,palette['wall-dark']);rect(x+17,y-tall+9,w-36,9,palette.active);rect(x+26,y-tall+10,4,6,palette.snow);rect(x+40,y-tall+10,4,6,palette.snow);}
+      if(b.hospital){rect(x+w/2-7,y-tall+5,14,14,palette.snow);rect(x+w/2-2,y-tall+7,4,10,palette.bad);rect(x+w/2-5,y-tall+10,10,4,palette.bad);}
+      rect(x+5,y-tall+5,8,5,palette['snow-shade']);
+    }
+    function dronePosition(d){
+      const target=targets[d.target],raw=Math.min(1,d.t/duration[d.phase]);
+      let p=raw;if(reduced)p=raw<1?0:1;
+      if(d.phase==='out')return {x:base.x+(target.x-base.x)*p,y:base.y+(target.y-base.y)*p-26*Math.sin(p*Math.PI)};
+      if(d.phase==='delivery')return target;
+      if(d.phase==='back')return {x:target.x+(base.x-target.x)*p,y:target.y+(base.y-target.y)*p-20*Math.sin(p*Math.PI)};
+      return {x:base.x+(d.id-2)*18,y:base.y+10};
+    }
+    function droneSprite(d){
+      const p=dronePosition(d),x=Math.round(p.x),y=Math.round(p.y);
+      rect(x-6,y+13,13,3,palette['snow-shade']);
+      const color=d.id===selected+1?palette.active:palette.snow;
+      rect(x-6,y-2,13,3,palette['wall-dark']);rect(x-1,y-6,3,12,palette['wall-dark']);
+      const spin=playing&&!reduced?Math.floor(elapsed*12)%2:0;
+      for(const [dx,dy] of [[-7,-5],[5,-5],[-7,3],[5,3]]){rect(x+dx,y+dy,5,3,color);rect(x+dx+(spin?2:1),y+dy-1,spin?1:3,1,palette.ink);}
+      rect(x-3,y-3,7,6,color);rect(x-1,y+3,3,3,palette.lamp);
+      if(d.id===selected+1){ctx.strokeStyle=palette.active;ctx.lineWidth=1;ctx.strokeRect(x-12,y-10,25,21);}
+    }
+    function draw(){
+      ctx.imageSmoothingEnabled=false;
+      rect(0,0,640,360,palette.ground);
+      for(let i=0;i<220;i++){const x=(i*83+17)%640,y=(i*47+31)%360;rect(x,y,2,1,palette['snow-shade']);}
+      rect(0,141,640,30,palette.road);rect(188,0,29,360,palette.road);rect(393,170,25,190,palette.road);
+      rect(0,138,640,3,palette.snow);rect(0,171,640,3,palette.snow);rect(185,0,3,360,palette.snow);rect(217,0,3,360,palette.snow);
+      for(let x=9;x<640;x+=27)rect(x,155,12,2,palette['snow-shade']);
+      for(let y=10;y<360;y+=27)rect(201,y,2,12,palette['snow-shade']);
+      for(const [x,y] of [[25,44],[125,52],[235,40],[340,51],[602,48],[36,210],[325,212],[466,173],[589,197],[232,318],[354,310],[585,312]])tree(x,y);
+      for(const b of buildings)building(b);
+      rect(110,238,37,3,palette.snow);rect(117,233,4,13,palette.snow);rect(136,233,4,13,palette.snow);
+      for(const [x,y] of [[41,129],[253,130],[489,130],[231,248],[423,340]]){rect(x,y-17,2,19,palette['wall-dark']);rect(x-2,y-19,7,4,palette.lamp);rect(x-4,y+2,10,2,palette['snow-shade']);}
+      const d=drones[selected],target=targets[d.target];
+      if(d.phase!=='idle'){
+        ctx.beginPath();ctx.moveTo(base.x,base.y);ctx.lineTo(target.x,target.y);ctx.strokeStyle=palette.active;ctx.lineWidth=1;ctx.setLineDash([3,5]);ctx.stroke();ctx.setLineDash([]);
+        ctx.strokeRect(target.x-12,target.y-11,24,19);
+      }
+      for(let i=0;i<65;i++){const move=reduced?0:elapsed*10;rect(((i*97+move*.8)%650)-5,((i*61+move)%370)-5,2,2,palette.snow);}
+      for(const drone of drones)droneSprite(drone);
+    }
+    function updateText(){
+      root.querySelector('[data-stat=active]').textContent=drones.filter(d=>d.phase!=='idle').length;
+      root.querySelector('[data-stat=done]').textContent=done;
+      root.querySelector('[data-stat=failed]').textContent=failed;
+      root.querySelector('[data-stat=queue]').textContent=queued;
+      for(const button of root.querySelectorAll('[data-drone]'))button.setAttribute('aria-pressed',Number(button.dataset.drone)===selected?'true':'false');
+      const d=drones[selected],t=targets[d.target];
+      detail.textContent=d.phase==='idle'?`Дрон ${d.id} · на базе`:`Дрон ${d.id} · ${names[d.phase]} · ${t.name} · ${t.cargo}`;
+    }
+    function advance(dt){
+      elapsed+=dt;
+      for(const d of drones){
+        if(d.phase==='idle')continue;
+        d.t+=dt;
+        if(d.t<duration[d.phase])continue;
+        d.t=0;
+        if(d.phase==='loading')d.phase='out';
+        else if(d.phase==='out'){
+          if(d.mission===5||d.mission===10){failed++;d.phase='back';}else d.phase='delivery';
+        }else if(d.phase==='delivery'){done++;d.phase='back';}
+        else if(d.phase==='back'){
+          if(queued>0){d.mission=nextMission++;d.target=(d.mission+1)%targets.length;queued--;d.phase='loading';}
+          else d.phase='idle';
+        }
+      }
+      if(drones.every(d=>d.phase==='idle')){playing=false;play.textContent='Доставки завершены';play.disabled=true;play.setAttribute('aria-pressed','false');}
+    }
+    function tick(now){
+      if(!playing)return;
+      const dt=lastTime?Math.min(.08,(now-lastTime)/1000):0;lastTime=now;
+      const before=drones.map(d=>d.phase).join(',');advance(dt);
+      if(before!==drones.map(d=>d.phase).join(','))updateText();
+      draw();if(playing)frame=requestAnimationFrame(tick);
+    }
+    function save(){if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{selectedDrone:selected+1},privateContent:null}).catch(()=>{});}
+    play.addEventListener('click',()=>{playing=!playing;lastTime=0;play.textContent=playing?'Пауза':'Продолжить';play.setAttribute('aria-pressed',String(playing));if(playing)frame=requestAnimationFrame(tick);else cancelAnimationFrame(frame);});
+    for(const button of root.querySelectorAll('[data-drone]'))button.addEventListener('click',()=>{selected=Number(button.dataset.drone);updateText();draw();save();});
+    window.addEventListener('openai:set_globals',event=>{const value=event.detail?.globals?.widgetState?.modelContent?.selectedDrone;if(Number.isInteger(value)&&value>=1&&value<=3){selected=value-1;updateText();draw();}});
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{colors();draw();});
+    colors();updateText();draw();
+  })();
+  </script>
+</div>
