@@ -113,7 +113,10 @@ func Generator(
 		tasks[i] = task
 	}
 
-	Checker(tasks)
+	stopper := make(chan struct{})
+	go Checker(tasks, stopper)
+
+	<-stopper
 
 	// razdelil
 
@@ -144,7 +147,7 @@ func Generator(
 	return jobs, drones
 }
 
-func Checker(tasks []domain.Task) {
+func Checker(tasks []domain.Task, s chan<- struct{}) {
 	IDs := make(map[uint64]struct{})
 
 	for i := range tasks {
@@ -161,7 +164,7 @@ func Checker(tasks []domain.Task) {
 		if t.ID == 0 {
 			correctTask = false
 		}
-		if !IsValidLoadType(t.LoadType) {
+		if !isValidLoadType(t.LoadType) {
 			correctTask = false
 		}
 		if strings.TrimSpace(t.District) == "" {
@@ -178,9 +181,12 @@ func Checker(tasks []domain.Task) {
 			t.Status = domain.REJECTED
 		}
 	}
+
+	s <- struct{}{}
+	close(s)
 }
 
-func IsValidLoadType(loadType string) bool {
+func isValidLoadType(loadType string) bool {
 	switch loadType {
 	case domain.MEDICAL_KIT, domain.BATTERY, domain.DOCUMENT, domain.FOOD_DELIVERY, domain.TOOL, domain.FRAGILE_GOODS:
 		return true

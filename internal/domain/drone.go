@@ -23,12 +23,3 @@ const (
 	DELIVERING = "delivering"
 	DELIVERED  = "delivered"
 )
-
-func (d *Drone) Assign(task Task) {
-	d.TaskID = task.ID
-	d.District = task.District
-	d.ToAddress = task.ToAddress
-	d.LoadType = task.LoadType
-	d.Status = LOADING
-	d.Error = ""
-}
