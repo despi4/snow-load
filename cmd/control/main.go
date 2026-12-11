@@ -24,8 +24,6 @@ func main() {
 		log.Fatal("Некорректные параметры запуска")
 	}
 
-	checker(*drones, *queue)
-
 	fmt.Println("Дроны:", *drones)
 	fmt.Println("Задания:", *missions)
 	fmt.Println("Очередь:", *queue)
@@ -52,7 +50,7 @@ func main() {
 		}
 	}(ctx)
 
-	tasks, workers := service.Generator(ctx, *missions, *drones)
+	tasks, workers := service.Generator(ctx, *missions, *drones, *queue)
 	result := service.SpawnWorkers(ctx, tasks, workers)
 
 	for _, worker := range workers {
@@ -61,15 +59,5 @@ func main() {
 
 	for r := range result {
 		fmt.Println(r)
-	}
-}
-
-func checker(droneCount, queue int) {
-	if droneCount < 1 {
-		log.Fatal("zero drones")
-	}
-
-	if droneCount < queue {
-		log.Fatal("queue more than drones")
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"github.com/despi4/snow-load/internal/domain"
 )
 
+// fan out
+
 func SpawnWorkers(ctx context.Context, jobs <-chan domain.Task, drones []domain.Drone) chan domain.Result {
 	results := make(chan domain.Result)
 

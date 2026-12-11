@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -89,38 +90,103 @@ func (c *Counter) Next() uint64 {
 	return c.seq.Add(1)
 }
 
-// Generator creates taskCount randomized tasks and streams them over the returned channel.
-// The returned channel is closed once all tasks are sent or ctx is canceled.
-func Generator(ctx context.Context, missions, workers int) (<-chan domain.Task, []domain.Drone) {
-	tasks := make(chan domain.Task)
-	var drones []domain.Drone
-
-	go func() {
-		var counter Counter
-
-		for range missions {
-			var task domain.Task
-
-			task.ID = counter.Next()
-
-			createTask(&task)
-
-			tasks <- task
+func Generator(
+	ctx context.Context,
+	missions, workers int,
+	queueSize int,
+) (<-chan domain.Task, []domain.Drone) {
+	// Подготавливаем всех дронов до возврата из функции.
+	drones := make([]domain.Drone, workers)
+	for i := range drones {
+		drones[i] = domain.Drone{
+			ID:     uint64(i + 1),
+			Status: domain.IDLE,
 		}
-	}()
+	}
+
+	tasks := make([]domain.Task, missions)
+	var counter Counter
+
+	for i, task := range tasks {
+		task.ID = counter.Next()
+		createTask(&task)
+		tasks[i] = task
+	}
+
+	Checker(tasks)
+
+	// razdelil
+
+	jobs := make(chan domain.Task, queueSize)
 
 	go func() {
-		drones = make([]domain.Drone, workers)
+		defer close(jobs)
 
-		for i := range drones {
-			drones[i] = domain.Drone{
-				ID:     uint64(i + 1),
-				Status: domain.IDLE,
+		for _, task := range tasks {
+			if ctx.Err() != nil {
+				return
+			}
+
+			if task.Status == domain.REJECTED {
+				continue
+			}
+
+			task.Status = domain.PENDING
+
+			select {
+			case <-ctx.Done():
+				return
+			case jobs <- task:
 			}
 		}
 	}()
 
-	return tasks, drones
+	return jobs, drones
+}
+
+func Checker(tasks []domain.Task) {
+	IDs := make(map[uint64]struct{})
+
+	for i := range tasks {
+		correctTask := true
+
+		t := &tasks[i]
+
+		if _, ok := IDs[t.ID]; ok {
+			correctTask = false
+		} else {
+			IDs[t.ID] = struct{}{}
+		}
+
+		if t.ID == 0 {
+			correctTask = false
+		}
+		if !IsValidLoadType(t.LoadType) {
+			correctTask = false
+		}
+		if strings.TrimSpace(t.District) == "" {
+			correctTask = false
+		}
+		if strings.TrimSpace(t.ToAddress) == "" {
+			correctTask = false
+		}
+		if t.Timeout <= 0 {
+			correctTask = false
+		}
+
+		if !correctTask {
+			t.Status = domain.REJECTED
+		}
+	}
+}
+
+func IsValidLoadType(loadType string) bool {
+	switch loadType {
+	case domain.MEDICAL_KIT, domain.BATTERY, domain.DOCUMENT, domain.FOOD_DELIVERY, domain.TOOL, domain.FRAGILE_GOODS:
+		return true
+	default:
+		return false
+	}
 }
 
 func createTask(task *domain.Task) {
@@ -133,6 +199,5 @@ func createTask(task *domain.Task) {
 	task.LoadType = loadType
 	task.District = district
 	task.ToAddress = street
-	task.Status = domain.PENDING
 	task.Timeout = ttl
 }

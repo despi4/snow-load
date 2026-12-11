@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"strings"
 	"time"
 )
 
@@ -38,31 +37,3 @@ var (
 	ErrEmptyAddress       = errors.New("empty address")
 	ErrInvalidTaskTimeout = errors.New("invalid task timeout")
 )
-
-func IsValidLoadType(loadType string) bool {
-	switch loadType {
-	case MEDICAL_KIT, BATTERY, DOCUMENT, FOOD_DELIVERY, TOOL, FRAGILE_GOODS:
-		return true
-	default:
-		return false
-	}
-}
-
-func (t Task) Validate() error {
-	if t.ID == 0 {
-		return ErrInvalidTaskID
-	}
-	if !IsValidLoadType(t.LoadType) {
-		return ErrInvalidLoadType
-	}
-	if strings.TrimSpace(t.District) == "" {
-		return ErrEmptyDistrict
-	}
-	if strings.TrimSpace(t.ToAddress) == "" {
-		return ErrEmptyAddress
-	}
-	if t.Timeout <= 0 {
-		return ErrInvalidTaskTimeout
-	}
-	return nil
-}
