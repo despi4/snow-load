@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/despi4/snow-load/internal/domain"
+	"github.com/despi4/snow-load/internal/repository"
 )
 
 var loadTypes = []string{
@@ -94,7 +95,8 @@ func Generator(
 	ctx context.Context,
 	missions, workers int,
 	queueSize int,
-) (<-chan domain.Task, []domain.Drone) {
+	droneStorage *repository.DroneRepository,
+) <-chan domain.Task {
 	// Подготавливаем всех дронов до возврата из функции.
 	drones := make([]domain.Drone, workers)
 	for i := range drones {
@@ -102,6 +104,8 @@ func Generator(
 			ID:     uint64(i + 1),
 			Status: domain.IDLE,
 		}
+
+		droneStorage.AddNewDrone(drones[i])
 	}
 
 	tasks := make([]domain.Task, missions)
@@ -144,7 +148,7 @@ func Generator(
 		}
 	}()
 
-	return jobs, drones
+	return jobs
 }
 
 func Checker(tasks []domain.Task, s chan<- struct{}) {

@@ -2,11 +2,42 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/despi4/snow-load/internal/domain"
+	"github.com/despi4/snow-load/internal/repository"
 )
+
+func TestExecutePublishesStagesAndResetsDrone(t *testing.T) {
+	r := repository.NewDroneRepository()
+	r.AddNewDrone(domain.Drone{ID: 7, Status: domain.IDLE, Error: "previous error"})
+	var stages []string
+	simulation := Simulation{StageError: func(status string) string {
+		stages = append(stages, status)
+		drone := r.Snapshot()[0]
+		if drone.Status != status || drone.TaskID != 42 || drone.Error != "" {
+			t.Errorf("incorrect live state: %+v", drone)
+		}
+		if drone.ToAddress != "Достык, 10" || drone.LoadType != domain.MEDICAL_KIT {
+			t.Errorf("missing mission details: %+v", drone)
+		}
+		return ""
+	}}
+	result := execute(context.Background(), domain.Drone{ID: 7}, domain.Task{
+		ID: 42, Timeout: time.Second, ToAddress: "Достык, 10", LoadType: domain.MEDICAL_KIT,
+	}, r, simulation)
+	if result.Status != domain.COMPLETED || result.Error != "" || result.TaskID != 42 || result.DroneID != 7 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if got := strings.Join(stages, ","); got != "loading,in_transit,delivering" {
+		t.Fatalf("incorrect stage order: %s", got)
+	}
+	if got := r.Snapshot()[0]; got != (domain.Drone{ID: 7, Status: domain.IDLE}) {
+		t.Fatalf("drone must be idle without previous mission details: %+v", got)
+	}
+}
 
 func TestExecuteOutcome(t *testing.T) {
 	tests := []struct {
@@ -14,38 +45,40 @@ func TestExecuteOutcome(t *testing.T) {
 		taskTimeout   time.Duration
 		parentTimeout time.Duration
 		cancelParent  bool
+		simulation    Simulation
 		wantStatus    string
 		wantError     string
 	}{
+		{name: "completed", taskTimeout: time.Second, wantStatus: domain.COMPLETED},
 		{
-			name:        "completed",
-			taskTimeout: time.Second,
-			wantStatus:  domain.COMPLETED,
+			name: "wind", taskTimeout: time.Second,
+			simulation: Simulation{StageError: func(status string) string {
+				if status == domain.INTRANSIT {
+					return domain.STRONGWIND
+				}
+				return ""
+			}},
+			wantStatus: domain.FAILED, wantError: domain.STRONGWIND,
 		},
 		{
-			name:        "task timeout",
-			taskTimeout: 10 * time.Millisecond,
-			wantStatus:  domain.FAILED,
-			wantError:   context.DeadlineExceeded.Error(),
+			name: "task timeout", taskTimeout: 10 * time.Millisecond,
+			simulation: Simulation{LoadingDelay: time.Hour},
+			wantStatus: domain.FAILED, wantError: context.DeadlineExceeded.Error(),
 		},
 		{
-			name:          "center timeout",
-			taskTimeout:   time.Second,
-			parentTimeout: 10 * time.Millisecond,
-			wantStatus:    domain.CANCELED,
-			wantError:     context.DeadlineExceeded.Error(),
+			name: "center timeout", taskTimeout: time.Hour, parentTimeout: 10 * time.Millisecond,
+			simulation: Simulation{LoadingDelay: time.Hour},
+			wantStatus: domain.CANCELED, wantError: context.DeadlineExceeded.Error(),
 		},
 		{
-			name:         "center already canceled",
-			taskTimeout:  time.Second,
-			cancelParent: true,
-			wantStatus:   domain.CANCELED,
-			wantError:    context.Canceled.Error(),
+			name: "already canceled", taskTimeout: time.Second, cancelParent: true,
+			wantStatus: domain.CANCELED, wantError: context.Canceled.Error(),
 		},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			r := repository.NewDroneRepository()
+			r.AddNewDrone(domain.Drone{ID: 1, Status: domain.IDLE})
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			if tt.parentTimeout > 0 {
@@ -56,56 +89,66 @@ func TestExecuteOutcome(t *testing.T) {
 			if tt.cancelParent {
 				cancel()
 			}
-
-			result := execute(ctx, &domain.Drone{ID: 7}, domain.Task{
-				ID:      42,
-				Timeout: tt.taskTimeout,
-			})
-
-			if result.TaskID != 42 || result.DroneID != 7 {
-				t.Fatalf("incorrect result IDs: %+v", result)
-			}
+			result := execute(ctx, domain.Drone{ID: 1}, domain.Task{ID: 42, Timeout: tt.taskTimeout}, r, tt.simulation)
 			if result.Status != tt.wantStatus || result.Error != tt.wantError {
-				t.Fatalf("got status=%q error=%q, want status=%q error=%q",
-					result.Status, result.Error, tt.wantStatus, tt.wantError)
+				t.Fatalf("got %+v, want status=%q error=%q", result, tt.wantStatus, tt.wantError)
 			}
-			if result.Duration <= 0 {
-				t.Fatalf("duration must be recorded for every outcome: %+v", result)
+			if result.TaskID != 42 || result.DroneID != 1 || result.Duration <= 0 {
+				t.Fatalf("missing result details: %+v", result)
+			}
+			if got := r.Snapshot()[0]; got != (domain.Drone{ID: 1, Status: domain.IDLE, Error: tt.wantError}) {
+				t.Fatalf("incorrect final drone state: %+v", got)
 			}
 		})
 	}
 }
 
-func TestWorkerContinuesAfterTaskTimeout(t *testing.T) {
+func TestExecuteReportsRepositoryError(t *testing.T) {
+	r := repository.NewDroneRepository()
+	result := execute(context.Background(), domain.Drone{ID: 99}, domain.Task{ID: 42, Timeout: time.Second}, r, Simulation{})
+	if result.Status != domain.FAILED || !strings.Contains(result.Error, "drone 99 not found") {
+		t.Fatalf("repository failure must be reported: %+v", result)
+	}
+	if len(r.Snapshot()) != 0 {
+		t.Fatal("failed execution must not create an unknown drone")
+	}
+}
+
+func TestWorkerContinuesAfterDeliveryFailure(t *testing.T) {
+	r := repository.NewDroneRepository()
+	r.AddNewDrone(domain.Drone{ID: 1, Status: domain.IDLE})
 	jobs := make(chan domain.Task, 2)
-	jobs <- domain.Task{ID: 1, Timeout: 10 * time.Millisecond}
+	jobs <- domain.Task{ID: 1, Timeout: time.Second}
 	jobs <- domain.Task{ID: 2, Timeout: time.Second}
 	close(jobs)
-
-	results := collectWorkerResults(t, SpawnWorkers(context.Background(), jobs, []domain.Drone{{ID: 1}}))
-	if len(results) != 2 {
-		t.Fatalf("got %d results, want 2", len(results))
+	simulation := Simulation{StageError: func(status string) string {
+		if status == domain.INTRANSIT && r.Snapshot()[0].TaskID == 1 {
+			return domain.STRONGWIND
+		}
+		return ""
+	}}
+	results := collectWorkerResults(t, SpawnWorkers(context.Background(), jobs, r, simulation))
+	if len(results) != 2 || results[0].Status != domain.FAILED || results[1].Status != domain.COMPLETED {
+		t.Fatalf("worker did not continue after failed mission: %+v", results)
 	}
-	if results[0].TaskID != 1 || results[0].Status != domain.FAILED {
-		t.Fatalf("first task must time out: %+v", results[0])
-	}
-	if results[1].TaskID != 2 || results[1].Status != domain.COMPLETED {
-		t.Fatalf("second task must complete after first task times out: %+v", results[1])
+	if drone := r.Snapshot()[0]; drone.Error != "" || drone.TaskID != 0 || drone.Status != domain.IDLE {
+		t.Fatalf("successful mission must clear previous failure: %+v", drone)
 	}
 }
 
 func TestWorkersReportCanceledForQueuedTasks(t *testing.T) {
 	const count = 6
+	r := repository.NewDroneRepository()
+	r.AddNewDrone(domain.Drone{ID: 1, Status: domain.IDLE})
+	r.AddNewDrone(domain.Drone{ID: 2, Status: domain.IDLE})
 	jobs := make(chan domain.Task, count)
 	for i := range count {
 		jobs <- domain.Task{ID: uint64(i + 1), Timeout: time.Second}
 	}
 	close(jobs)
-
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	results := collectWorkerResults(t, SpawnWorkers(ctx, jobs, []domain.Drone{{ID: 1}, {ID: 2}}))
-
+	results := collectWorkerResults(t, SpawnWorkers(ctx, jobs, r, Simulation{}))
 	seen := make(map[uint64]bool)
 	summary := domain.Summary{Accepted: count}
 	for _, result := range results {
@@ -124,9 +167,11 @@ func TestWorkersReportCanceledForQueuedTasks(t *testing.T) {
 }
 
 func TestWorkersCloseResultsWithoutJobs(t *testing.T) {
+	r := repository.NewDroneRepository()
+	r.AddNewDrone(domain.Drone{ID: 1, Status: domain.IDLE})
 	jobs := make(chan domain.Task)
 	close(jobs)
-	results := collectWorkerResults(t, SpawnWorkers(context.Background(), jobs, []domain.Drone{{ID: 1}}))
+	results := collectWorkerResults(t, SpawnWorkers(context.Background(), jobs, r, Simulation{}))
 	if len(results) != 0 {
 		t.Fatalf("got %d results without jobs", len(results))
 	}

@@ -5,10 +5,14 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"os"
 	"os/signal"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
+	"github.com/despi4/snow-load/internal/repository"
 	"github.com/despi4/snow-load/internal/service"
 )
 
@@ -35,29 +39,25 @@ func main() {
 	ctx, cancel := context.WithTimeout(signalNotifyCtx, *timeout)
 	defer cancel()
 
-	go func(ctx context.Context) {
-		ticker := time.NewTicker(1 * time.Second)
-		defer ticker.Stop()
+	storage := repository.NewDroneRepository()
+	tasks := service.Generator(ctx, *missions, *drones, *queue, storage)
+	result := service.SpawnWorkers(ctx, tasks, storage, service.DefaultSimulation())
 
-		for {
-			select {
-			case <-ctx.Done():
-				log.Printf("Работа дронов остановлена, причина: %v", ctx.Err())
-				return
-			case <-ticker.C:
-				log.Println("Работаем дальше")
-			}
-		}
-	}(ctx)
-
-	tasks, workers := service.Generator(ctx, *missions, *drones, *queue)
-	result := service.SpawnWorkers(ctx, tasks, workers)
-
-	for _, worker := range workers {
-		fmt.Println(worker)
-	}
+	var received atomic.Uint64
+	monitorCtx, stopMonitor := context.WithCancel(ctx)
+	var monitorWG sync.WaitGroup
+	monitorWG.Add(1)
+	go func() {
+		defer monitorWG.Done()
+		monitor(monitorCtx, storage, &received, time.Second, os.Stdout)
+	}()
 
 	for r := range result {
+		received.Add(1)
 		fmt.Println(r)
 	}
+
+	stopMonitor()
+	monitorWG.Wait()
+	fmt.Printf("Получено результатов: %d\n", received.Load())
 }
