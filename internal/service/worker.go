@@ -15,14 +15,14 @@ func Worker(ctx context.Context, drone domain.Drone, jobs <-chan domain.Task, re
 	// При отмене продолжаем читать принятую очередь до её закрытия.
 	// execute вернёт canceled без выполнения доставки.
 	for job := range jobs {
-		result := execute(ctx, drone, job)
+		result := execute(ctx, &drone, job)
 
 		// Сборщик должен читать results до закрытия, даже после отмены ctx.
 		results <- result
 	}
 }
 
-func execute(parent context.Context, d domain.Drone, task domain.Task) (res domain.Result) {
+func execute(parent context.Context, d *domain.Drone, task domain.Task) (res domain.Result) {
 	start := time.Now()
 	res = domain.Result{
 		TaskID:  task.ID,

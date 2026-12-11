@@ -57,7 +57,7 @@ func TestExecuteOutcome(t *testing.T) {
 				cancel()
 			}
 
-			result := execute(ctx, domain.Drone{ID: 7}, domain.Task{
+			result := execute(ctx, &domain.Drone{ID: 7}, domain.Task{
 				ID:      42,
 				Timeout: tt.taskTimeout,
 			})
