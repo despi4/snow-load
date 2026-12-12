@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -62,7 +63,47 @@ func main() {
 	monitorWG.Wait()
 	fmt.Printf("Получено результатов: %d\n", received.Load())
 
-	handler := http.HandlerFunc()
+	if signalNotifyCtx.Err() != nil {
+		return
+	}
 
-	http.ListenAndServe(":8080", "")
+	const previewHTML = "work/pixel-drone-city.html"
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		if _, err := os.Stat(previewHTML); err == nil {
+			http.ServeFile(w, r, previewHTML)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		fmt.Fprintf(w, "Получено результатов: %d\n", received.Load())
+	})
+
+	srv := &http.Server{
+		Addr:              ":8080",
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	var srvWG sync.WaitGroup
+	srvWG.Add(1)
+	go func() {
+		defer srvWG.Done()
+		<-signalNotifyCtx.Done()
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer shutdownCancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Printf("Ошибка остановки HTTP-сервера: %v", err)
+		}
+	}()
+
+	fmt.Println("HTTP-сервер запущен на http://localhost:8080")
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		stop()
+		srvWG.Wait()
+		log.Fatal(err)
+	}
+	srvWG.Wait()
 }
