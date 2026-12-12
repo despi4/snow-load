@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"sync"
@@ -60,4 +61,8 @@ func main() {
 	stopMonitor()
 	monitorWG.Wait()
 	fmt.Printf("Получено результатов: %d\n", received.Load())
+
+	handler := http.HandlerFunc()
+
+	http.ListenAndServe(":8080", "")
 }
